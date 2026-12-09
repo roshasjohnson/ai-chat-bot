@@ -1,3 +1,6 @@
+// Backend endpoint. For local development use "http://127.0.0.1:8000/chat".
+const API_URL = "https://penguin-ai.onrender.com/chat";
+
 document.getElementById("user-input").addEventListener("keydown", function(event) {
     if (event.key === "Enter") {
         event.preventDefault();
@@ -5,8 +8,19 @@ document.getElementById("user-input").addEventListener("keydown", function(event
     }
 });
 
+// Escape text so it is shown as text, never run as HTML
+function escapeHtml(text) {
+    return text
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 // Add this function to convert Markdown to HTML (basic support)
 function renderMarkdown(text) {
+    text = escapeHtml(text);
     // Headings ## or #
     text = text.replace(/^### (.*)$/gm, '<h3>$1</h3>');
     text = text.replace(/^## (.*)$/gm, '<h2>$1</h2>');
@@ -25,8 +39,8 @@ function renderMarkdown(text) {
         // Remove duplicate <ul> if nested
         text = text.replace(/<\/ul>\s*<ul>/g, '');
     }
-    // Links [text](url)
-    text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+    // Links [text](url), http and https only
+    text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
     return text;
 }
 
@@ -36,7 +50,7 @@ async function sendMessage() {
 
     let chatBox = document.getElementById("chat-box");
     // Modern UI: Remove "You:" label, use only message bubble
-    chatBox.innerHTML += `<div class="user-message">${userInput}</div>`;
+    chatBox.innerHTML += `<div class="user-message">${escapeHtml(userInput)}</div>`;
     document.getElementById("user-input").value = "";
 
     // Modern UI: Use a styled "thinking" message
@@ -44,7 +58,7 @@ async function sendMessage() {
     chatBox.scrollTop = chatBox.scrollHeight;
 
     try {
-        let response = await fetch("https://penguin-ai.onrender.com/chat", {
+        let response = await fetch(API_URL, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message: userInput })
@@ -74,9 +88,11 @@ const body = document.body;
 
 function setTheme() {
     document.body.classList.remove('light-mode');
+    localStorage.setItem('theme', 'dark');
+    // The toggle button is hidden in index.html for now
+    if (!themeToggle) return;
     themeToggle.textContent = '🌙';
     themeToggle.setAttribute('aria-label', 'Dark mode enabled');
-    localStorage.setItem('theme', 'dark');
 }
 
 // Always set dark mode on load
@@ -84,6 +100,8 @@ function setTheme() {
     setTheme();
 })();
 
-themeToggle.addEventListener('click', () => {
-    setTheme();
-});
+if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+        setTheme();
+    });
+}
